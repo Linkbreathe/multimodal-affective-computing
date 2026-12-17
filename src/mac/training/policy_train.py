@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 from mac.config import ProjectConfig
-from mac.training.train import _dependencies
+from mac.training.train import _candidate, _dependencies
 from mac.utils import write_json
 
 
@@ -17,16 +17,16 @@ POLICY_FEATURES = [
 
 
 def make_policy_table(frame, targets: list[str]):
+    # Labels are normalized to [0,1]. First exposure has no observed history.
     frame = frame.sort_values(["participant_id", "presentation_position"]).copy()
-    global_means = frame[targets].mean()
     for target in targets:
         previous = frame.groupby("participant_id")[target].shift(1)
         causal_baseline = (
             frame.groupby("participant_id")[target]
             .transform(lambda values: values.shift(1).expanding().mean())
         )
-        frame[f"participant_baseline_{target}"] = causal_baseline.fillna(global_means[target])
-        frame[f"previous_{target}"] = previous.fillna(global_means[target])
+        frame[f"participant_baseline_{target}"] = causal_baseline.fillna(0.5)
+        frame[f"previous_{target}"] = previous.fillna(0.5)
     return frame
 
 
@@ -34,7 +34,9 @@ def train_policy(config: ProjectConfig) -> dict[str, Any]:
     deps = _dependencies()
     pd, joblib = deps["pd"], deps["joblib"]
     GroupKFold, GridSearchCV = deps["GroupKFold"], deps["GridSearchCV"]
-    clone, cross_val_predict = deps["clone"], deps["cross_val_predict"]
+    from sklearn.base import clone
+    from sklearn.model_selection import cross_val_predict
+
     source = config.path("features") / "condition_features.csv"
     if not source.exists():
         raise FileNotFoundError("Run 'rtml extract-features' before policy training")
@@ -42,7 +44,7 @@ def train_policy(config: ProjectConfig) -> dict[str, Any]:
     targets = list(config.get("modeling.targets"))
     frame = make_policy_table(frame.dropna(subset=targets), targets)
     groups = frame["participant_id"].astype(str).to_numpy()
-    estimator, grid = __import__("mac.models.train", fromlist=["_candidate"])._candidate(
+    estimator, grid = _candidate(
         "extra_trees", int(config.get("modeling.random_seed")), deps
     )
     splits = min(int(config.get("modeling.inner_cv_splits")), len(np.unique(groups)))

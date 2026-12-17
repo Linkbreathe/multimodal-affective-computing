@@ -25,4 +25,4 @@
 （如 `src/utils/config.py`、`configs/base.yaml`、`real_time_ml.modeling.*`）。
 复用其中的命令或路径时，请对照 [合并对照表](../docs/MERGE-MAP.md) 翻译。
 
-活跃文档在 `docs/`，生成与整理过的实验报告在 `reports/`。
+活跃文档在 `docs/`，过往结果在 `artifacts/legacy/`，论文复现结果在 `artifacts/thesis/<run>/`。

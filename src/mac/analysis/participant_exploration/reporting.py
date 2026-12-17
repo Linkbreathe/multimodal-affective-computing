@@ -280,7 +280,7 @@ ECG：第7减第8列形成 ch6−ch7（Methods 为 LA−RA）。沿用现有 Neu
 不要求安装绘图包；依赖使用该环境已有的 numpy、scipy、pandas、pyxdf、opencv-python、neurokit2。
 
 完整复现（必须选择新的、尚不存在的输出目录）：
-PYTHONPATH=src /home/link/miniconda3/envs/rtml-p002-p016/bin/python -m mac.analysis.participant_exploration run --output-dir artifacts/supplementary/participant_multimodal_NEW
+python -m mac.analysis.participant_exploration run --output-dir artifacts/runs/participant_exploration
 
 可显式覆盖 --raw-root、--thesis-root、--labels-root、--workers（上限4）。实际源路径见 resolved_config.json。
 分阶段：将 run 替换为 audit / extract / analyze / report / verify，每步使用相同 --output-dir。

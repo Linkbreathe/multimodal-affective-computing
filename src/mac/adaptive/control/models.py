@@ -21,6 +21,7 @@ from mac.models.realtime_multimodal import (
     SUPERVISION as REALTIME_MULTIMODAL_SUPERVISION,
     feature_modalities,
     validate_realtime_feature_columns,
+    check_eeg_schema,
 )
 from mac.training.train import load_state_model, predict_state
 
@@ -247,6 +248,7 @@ class RealtimeMultimodalWindowAdapter(ControlModelAdapter):
     """Adapter for direct 10-second EEG/ECG/eye/HMD-motion window inference."""
 
     adapter_id = REALTIME_MULTIMODAL_ADAPTER_ID
+    runtime_config: Any = None
 
     def __init__(self, manifest_path: str | Path) -> None:
         self.manifest_path = Path(manifest_path).resolve()
@@ -289,6 +291,8 @@ class RealtimeMultimodalWindowAdapter(ControlModelAdapter):
         return path
 
     def preflight(self, profile: ControlProfile) -> CompatibilityReport:
+        self._bundle = None
+        self._profile = None
         reasons: list[str] = []
         if self.descriptor.window_seconds != 10.0:
             reasons.append("model_window_seconds_must_be_10")
@@ -300,7 +304,17 @@ class RealtimeMultimodalWindowAdapter(ControlModelAdapter):
                 reasons.append("model_kind_must_be_realtime_multimodal_window_v1")
             if list(bundle.get("targets", [])) != ["relaxation", "discomfort"]:
                 reasons.append("model_targets_incompatible")
-            validate_realtime_feature_columns(list(bundle.get("feature_columns", [])))
+            from mac.config import load_config
+
+            columns = list(bundle.get("feature_columns", []))
+            validate_realtime_feature_columns(columns)
+            schema = check_eeg_schema(columns, self.runtime_config or load_config())
+            if "eeg" in feature_modalities(columns) and bundle.get("eeg_schema") != schema:
+                reasons.append("eeg_reference_or_channel_schema_mismatch")
+            if set(self.descriptor.required_modalities) - set(feature_modalities(columns)):
+                reasons.append("missing_required_modality")
+            if list(getattr(bundle.get("estimator"), "feature_names_in_", [])) != columns:
+                reasons.append("estimator_feature_order_mismatch")
             if not reasons:
                 self._bundle = bundle
                 self._profile = profile

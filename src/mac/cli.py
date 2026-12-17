@@ -285,16 +285,23 @@ def main(argv: list[str] | None = None) -> int:
 
         settings = load_adaptive_control_settings(args.control_config)
         if args.action == "list":
-            result = {"models": list_models(settings)}
+            result = {"models": list_models(settings, config)}
         else:
             if not args.bundle:
                 parser.error(f"{args.command} verify requires --bundle")
-            report = verify_model(settings, args.bundle)
+            try:
+                report = verify_model(settings, args.bundle, config)
+            except (OSError, ValueError, KeyError) as error:
+                _print({"compatible": False, "reasons": [str(error)]})
+                return 2
             result = {
                 "compatible": report.compatible,
                 "reasons": report.reasons,
                 "descriptor": report.descriptor.__dict__,
             }
+            if not report.compatible:
+                _print(result)
+                return 2
     elif args.command == "run-all":
         from mac.data.index import build_index
         from mac.features.extract import extract_features

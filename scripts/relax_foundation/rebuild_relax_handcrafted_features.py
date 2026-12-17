@@ -46,26 +46,25 @@ def rebuild(
     *,
     source_run: Path,
     destination_run: Path,
-    relax_model_src: Path,
+    relax_model_src: Path | None,
     run_tag: str,
 ) -> dict[str, object]:
     _copy_run_inputs(source_run, destination_run)
-    sys.path.insert(0, str(relax_model_src))
 
     from mac.data.tables import write_parquet_if_available
     from mac.features.extract import _load_physio
     from mac.features.physio import eeg_features, eeg_quality_coverage
     from mac.data.condition_data import aggregate_window_frame
-    from mac.eeg_contract import (
-        RELAX_EEG_MONTAGE as MODEL_MONTAGE,
-        RELAX_EEG_XDF_COLUMNS as MODEL_XDF_COLUMNS,
-        relax_eeg_contract_payload as model_contract_payload,
-    )
+    from mac.config import load_config
+    from mac.features.physio import EEGMontage
+    from mac.data.relax_foundation import RELAX_EEG_MONTAGE
 
-    if tuple(MODEL_XDF_COLUMNS) != RELAX_EEG_XDF_COLUMNS:
-        raise RuntimeError("Relax-Model and fusion repository disagree on EEG XDF columns")
-    if model_contract_payload() != relax_eeg_contract_payload():
-        raise RuntimeError("Relax-Model and fusion repository disagree on the EEG channel contract")
+    config = load_config()
+    montage = EEGMontage.from_config(config)
+    if (tuple(config.get("streams.eeg_columns")) != RELAX_EEG_XDF_COLUMNS
+            or montage.names != RELAX_EEG_MONTAGE or montage.reference_scheme != "linked_mastoid"
+            or montage.signal_indices != [1, 2]):
+        raise ValueError("EEG configuration differs from the frozen channel contract")
 
     source_manifest_path = source_run / "manifests" / "source_manifest.csv"
     source_manifest = pd.read_csv(source_manifest_path)
@@ -115,8 +114,7 @@ def rebuild(
                                 "beta": [13.0, 30.0],
                                 "gamma": [30.0, 45.0],
                             },
-                            False,
-                            channel_names=MODEL_MONTAGE,
+                            montage,
                         )
                     )
                     handcrafted_eeg_usable_windows += 1
@@ -162,7 +160,7 @@ def rebuild(
         "run_id": run_tag,
         "parent_run": str(source_run),
         "eeg_channel_contract": relax_eeg_contract_payload(),
-        "handcrafted_eeg_montage": list(MODEL_MONTAGE),
+        "handcrafted_eeg_montage": list(montage.names),
         "eeg_available_windows": eeg_available_windows,
         "handcrafted_eeg_usable_windows": handcrafted_eeg_usable_windows,
         "eeg_disabled_windows": int(len(corrected) - eeg_available_windows),
@@ -200,7 +198,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-run", required=True, type=Path)
     parser.add_argument("--destination-run", required=True, type=Path)
-    parser.add_argument("--relax-model-src", required=True, type=Path)
+    parser.add_argument("--relax-model-src", help="Deprecated, uses the installed mac package", type=Path)
     parser.add_argument("--run-tag", default=RELAX_EEG_RUN_TAG)
     args = parser.parse_args()
     audit = rebuild(

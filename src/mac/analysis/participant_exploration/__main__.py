@@ -25,7 +25,7 @@ def main() -> None:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("artifacts/supplementary/participant_multimodal_20261025"),
+        default=Path("artifacts/runs/participant_exploration"),
     )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(

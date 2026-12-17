@@ -313,7 +313,7 @@ def _audit_source(config: ProjectConfig, root: Path) -> tuple[
         [float(value) for value in config.get("conditions.intensities")],
         [float(value) for value in config.get("conditions.frequencies")],
     ))
-    labels = labels.rename(columns={"participant_id": "participant_id"})
+    # Preserve canonical participant IDs throughout the alignment audit.
     source_labels = pd.read_csv(required["condition_labels"], dtype={"participant_id": str, "condition": str})
     expected_label_keys = {(participant, condition) for participant in PARTICIPANTS for condition in CONDITIONS}
     actual_label_keys = set(zip(labels["participant_id"], labels["condition"], strict=False))
@@ -710,8 +710,8 @@ def _write_data_error(shared_root: Path, message: str) -> Path:
     return path
 
 
-def prepare_contract(config: ProjectConfig, shared_root: str | Path) -> ContractBundle:
-    root = repo_root()
+def prepare_contract(config: ProjectConfig, shared_root: str | Path, *, source_root: Path | None = None) -> ContractBundle:
+    root = source_root.resolve() if source_root else repo_root()
     shared = Path(shared_root).resolve()
     contract_dir = shared / "contract"
     results_dir = shared / "windows_results"
@@ -816,7 +816,7 @@ def build_dynamic_texture_table(bundle: ContractBundle) -> pd.DataFrame:
     cache_path = bundle.results_dir / "cache" / "dynamic_texture_v1_window.csv"
     key_columns = ["participant", "condition", "condition_window_index"]
     if cache_path.exists():
-        cached = pd.read_csv(cache_path, dtype={"participant": str, "condition": str})
+        cached = pd.read_csv(cache_path, float_precision="round_trip", dtype={"participant": str, "condition": str})
         expected_columns = key_columns + list(DYNAMIC_TEXTURE_COLUMNS) + ["video_dynamic_validity"]
         if len(cached) == 545 and set(expected_columns) <= set(cached.columns):
             cached = _ordered_frame(cached, cached.columns)
@@ -988,6 +988,7 @@ def export_handcrafted(
             feature_version=np.asarray([f"handcrafted_aggregate_v1|{DYNAMIC_TEXTURE_VERSION}"], dtype="U64"),
         )
         artifact_hash = file_sha256(artifact)
+        artifact_relative = _relative_shared(artifact, bundle.shared_root)
         key_to_row = {key: row for row, key in enumerate(keys)}
         for participant in PARTICIPANTS:
             for condition in CONDITIONS:
@@ -1008,7 +1009,7 @@ def export_handcrafted(
                     condition=condition,
                     intensity=float(label["intensity"]),
                     frequency=float(label["frequency"]),
-                    artifact_path=_relative_shared(artifact, bundle.shared_root),
+                    artifact_path=artifact_relative,
                     artifact_row=key_to_row.get((participant, condition)),
                     dimension=matrix.shape[1],
                     available=available,
@@ -1314,6 +1315,7 @@ def train_temporal_group(
         encoder_version=np.asarray(["temporal_1dcnn_v1"], dtype="U32"),
     )
     artifact_hash = file_sha256(artifact)
+    artifact_relative = _relative_shared(artifact, bundle.shared_root)
     label_lookup_manifest = bundle.condition_manifest.set_index(["participant", "condition"])
     window_counts = bundle.window_manifest.groupby(["participant", "condition"], sort=False).size().to_dict()
     rows: list[dict[str, Any]] = []
@@ -1338,7 +1340,7 @@ def train_temporal_group(
                 condition=condition,
                 intensity=float(label["intensity"]),
                 frequency=float(label["frequency"]),
-                artifact_path=_relative_shared(artifact, bundle.shared_root),
+                artifact_path=artifact_relative,
                 artifact_row=key_to_embedding_row.get(key),
                 dimension=int(embeddings.shape[1]),
                 available=available,
@@ -1357,7 +1359,7 @@ def train_temporal_group(
         "fold": f"{fold_index:02d}",
         "seed": seed,
         "contract_hash": bundle.contract_hash,
-        "code_version": _code_version(bundle.repo_root),
+        "code_version": _code_version(repo_root()),
         "data_hash": _sha256_text("\n".join(f"{key}:{value}" for key, value in sorted(bundle.source_hashes.items()))),
         "model_configuration": "grouped Conv1D 16/32, pool 2/2, dropout .30, temporary dual residual head",
         "selected_epoch": best_epoch,
@@ -1612,7 +1614,7 @@ def write_done_marker(
     payload = {
         "status": "complete",
         "contract_hash": bundle.contract_hash,
-        "code_version": _code_version(bundle.repo_root),
+        "code_version": _code_version(repo_root()),
         "completed_run_ids": [run_id],
         "row_counts": {
             "condition_manifest": len(bundle.condition_manifest),
@@ -1641,12 +1643,17 @@ def write_done_marker(
     return path
 
 
-def run_windows_rq2(config: ProjectConfig, shared_root: str | Path, run_id: str) -> dict[str, Any]:
+def run_windows_rq2(config: ProjectConfig, shared_root: str | Path, run_id: str, *, source_root: Path | None = None) -> dict[str, Any]:
     try:
-        bundle = prepare_contract(config, shared_root)
+        bundle = prepare_contract(config, shared_root, source_root=source_root)
     except DataContractError as error:
         _write_data_error(Path(shared_root).resolve(), str(error))
         raise
+    return export_windows_representations(bundle, run_id)
+
+
+def export_windows_representations(bundle: ContractBundle, run_id: str) -> dict[str, Any]:
+    """Train and export under the supplied, verified data contract."""
     dynamic = build_dynamic_texture_table(bundle)
     handcrafted_rows, handcrafted_audit = export_handcrafted(bundle, run_id, dynamic)
     temporal_rows, temporal_runs = export_temporal(bundle, run_id, dynamic)
@@ -1658,7 +1665,7 @@ def run_windows_rq2(config: ProjectConfig, shared_root: str | Path, run_id: str)
         "fold": "global",
         "seed": "deterministic",
         "contract_hash": bundle.contract_hash,
-        "code_version": _code_version(bundle.repo_root),
+        "code_version": _code_version(repo_root()),
         "data_hash": _sha256_text("\n".join(f"{key}:{value}" for key, value in sorted(bundle.source_hashes.items()))),
         "model_configuration": "nine-statistic condition aggregation from manifest-listed windows",
         "selected_epoch": "",

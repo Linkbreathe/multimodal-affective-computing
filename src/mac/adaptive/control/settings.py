@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 
-DEFAULT_ADAPTIVE_CONTROL_CONFIG = Path(__file__).resolve().parents[3] / "configs" / "adaptive-control.yaml"
+DEFAULT_ADAPTIVE_CONTROL_CONFIG = Path(__file__).resolve().parents[4] / "configs" / "adaptive-control.yaml"
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,7 @@ def load_adaptive_control_settings(path: str | Path | None = None) -> AdaptiveCo
     models = payload.get("models", {})
     settings = AdaptiveControlSettings(
         source=source,
-        profile_path=_resolve(source, str(payload["profile_path"])),
+        profile_path=_resolve(source, os.environ.get("MAC_UNITY_PROFILE") or str(payload["profile_path"])),
         registry_path=_resolve(source, str(models["registry_path"])),
         default_bundle=str(models["default_bundle"]),
         listen_host=str(network.get("listen_host", "127.0.0.1")),

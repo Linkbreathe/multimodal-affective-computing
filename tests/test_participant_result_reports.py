@@ -3,10 +3,16 @@
 from pathlib import Path
 import runpy
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "artifacts/supplementary/participant_multimodal_20261025"
-REPORTS = ROOT / "docs/supplementary/participant_multimodal_20261025"
+ARCHIVE = ROOT / "artifacts/legacy"
+SOURCE = ARCHIVE / "supplementary/participant_multimodal_20261025"
+REPORTS = ARCHIVE / "docs/supplementary/participant_multimodal_20261025"
+pytestmark = pytest.mark.skipif(
+    not SOURCE.exists() and not REPORTS.exists(), reason="Local participant archive unavailable"
+)
 RENDERER = runpy.run_path(str(ROOT / "scripts/summarize_participant_exploration.py"))
 
 

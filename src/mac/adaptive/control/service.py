@@ -26,7 +26,7 @@ from .contracts import (
     json_bytes,
     unix_milliseconds,
 )
-from .models import CompatibilityReport, ControlModelAdapter, load_adapter
+from .models import CompatibilityReport, ControlModelAdapter, RealtimeMultimodalWindowAdapter, load_adapter
 from .physio_monitor import build_physio_snapshot
 from .policy import ControlDecision, AdaptiveControlPolicy
 from .settings import AdaptiveControlSettings
@@ -54,19 +54,23 @@ def _expected_physio_channel_count(config: ProjectConfig) -> int:
     return max(required_columns) + 1
 
 
-def verify_model(settings: AdaptiveControlSettings, bundle_id: str | None = None) -> CompatibilityReport:
+def verify_model(settings: AdaptiveControlSettings, bundle_id: str | None = None, config: ProjectConfig | None = None) -> CompatibilityReport:
     profile = ControlProfile.from_path(settings.profile_path)
     adapter = load_adapter(settings.bundle_manifest(bundle_id))
+    if isinstance(adapter, RealtimeMultimodalWindowAdapter):
+        adapter.runtime_config = config
     return adapter.preflight(profile)
 
 
-def list_models(settings: AdaptiveControlSettings) -> list[dict[str, Any]]:
+def list_models(settings: AdaptiveControlSettings, config: ProjectConfig | None = None) -> list[dict[str, Any]]:
     output: list[dict[str, Any]] = []
     if not settings.registry_path.exists():
         return output
     for manifest in sorted(settings.registry_path.glob("*/manifest.json")):
         try:
             adapter = load_adapter(manifest)
+            if isinstance(adapter, RealtimeMultimodalWindowAdapter):
+                adapter.runtime_config = config
             report = adapter.preflight(ControlProfile.from_path(settings.profile_path))
             output.append({
                 "bundle_id": report.descriptor.bundle_id,
@@ -88,6 +92,8 @@ class AdaptiveControlRuntime:
         self.settings = settings
         self.profile = ControlProfile.from_path(settings.profile_path)
         self.adapter: ControlModelAdapter = load_adapter(settings.bundle_manifest(bundle_id))
+        if isinstance(self.adapter, RealtimeMultimodalWindowAdapter):
+            self.adapter.runtime_config = config
         self.compatibility = self.adapter.preflight(self.profile)
         if not self.compatibility.compatible:
             raise ValueError("Adaptive control model preflight failed: " + "; ".join(self.compatibility.reasons))

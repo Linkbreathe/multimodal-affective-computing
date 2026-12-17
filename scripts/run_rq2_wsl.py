@@ -30,7 +30,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
     sys.path.insert(0, str(PROJECT_ROOT / "src"))
-SHARED_ROOT = Path("/mnt/c/Users/linki/Wei/Models/rq2_shared")
+SHARED_ROOT = PROJECT_ROOT / "artifacts/rq2_shared"
 CACHE_ROOT = PROJECT_ROOT / "artifacts/relax/aligned_20260716"
 RESULTS_ROOT = PROJECT_ROOT / "wsl_results"
 
@@ -583,7 +583,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         from scripts.rq2_pipeline import run_pipeline
 
-        payload = run_pipeline(args.shared_root, args.cache_root, args.output_root, PROJECT_ROOT / "combined", state)
+        payload = run_pipeline(args.shared_root, args.cache_root, args.output_root, args.output_root.parent / "combined", state)
         print(json.dumps({"status": "complete", "contract_hash": payload["contract_hash"], "outputs": len(payload["output_files"])}, indent=2, sort_keys=True))
         return 0
     except Exception as error:  # pragma: no cover - user-facing run boundary

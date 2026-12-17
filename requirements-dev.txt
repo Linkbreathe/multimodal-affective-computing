@@ -1,2 +1,4 @@
 -r requirements-extraction.txt
 pytest==8.3.5
+# Imported by the participant physiology tests in the replay environment.
+neurokit2==0.2.10

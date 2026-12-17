@@ -1,5 +1,5 @@
 # This file is intentionally separate from the frozen research and Shadow configs.
-profile_path: "../../../../../Application/Meditation-hdrp-pointcloud-vfxgraph/Assets/StreamingAssets/AdaptiveControl/adaptive-control-v1.json"
+profile_path: "adaptive-control-v1.json"  # Or set MAC_UNITY_PROFILE to the Unity export.
 
 models:
   registry_path: "adaptive_models"

@@ -1,11 +1,17 @@
-# Frozen legacy artifacts
+# Archived results
 
-Everything that was already below `artifacts/` before the layered
-configuration migration is retained in place as compatibility evidence.  Do
-not move, rename, or overwrite its models, 946-window features, video caches,
-or reports.
+The current thesis run lives in `artifacts/thesis/`. The folders here hold earlier
+work and are optional for replay. Some files refer to their original locations.
 
-New work must use an explicit `run.id` through `rtml --experiment ...` and is
-written below `artifacts/runs/<run_id>/`.  Run
-`python scripts/export_legacy_manifest.py` to refresh the inventory after an
-explicitly reviewed legacy import.
+| Folder | Contents |
+| --- | --- |
+| `reports/` and `figures/` | Earlier fusion reports and rating distributions |
+| `supplementary/` and `docs/supplementary/` | Frozen participant analyses and case notes |
+| `models/` and `model-cards/` | Historical real-time model and its training record |
+| `docs/` | Previous reviews and validation notes |
+| `validation/` | Superseded training attempts and logs |
+| `exports/` | Earlier result bundles |
+
+Keep participant data, models and exports local. The historical `manifest.json`
+describes the original migration. Run `python scripts/export_legacy_manifest.py`
+from the repository root to hash the current archive into `inventory.local.json`.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import os
 from pathlib import Path
 
 import pytest
@@ -26,10 +27,11 @@ def test_condition_grid_mapping():
     assert condition_parameters("C9", intensities, frequencies)["frequency"] == 0.41
 
 
+@pytest.mark.external
 def test_labels_are_15_by_9_and_calm_is_reversed():
     config = load_config()
     rows = parse_condition_labels(
-        config.path("labels_root"), config.participants,
+        Path(os.getenv("MAC_LABELS_ROOT", config.path("labels_root"))), config.participants,
         config.get("conditions.intensities"), config.get("conditions.frequencies"),
     )
     assert len(rows) == 135

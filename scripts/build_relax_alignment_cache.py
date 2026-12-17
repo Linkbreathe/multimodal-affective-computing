@@ -192,9 +192,10 @@ def _extract_ecg(
     valid: np.ndarray,
     device: torch.device,
     batch_size: int,
+    weights: Path = ROOT / "weights/ecgfounder/1_lead_ECGFounder.pth",
 ) -> np.ndarray:
     model = ECGFounderEncoder(
-        weights_path=str(ROOT / "weights/ecgfounder/1_lead_ECGFounder.pth")
+        weights_path=str(weights)
     ).to(device).eval()
     output = np.zeros((len(windows), 1024), dtype=np.float32)
     for participant, row_indexes in windows.groupby("participant_id", sort=True).groups.items():
@@ -262,9 +263,10 @@ def _extract_eye(
     valid: np.ndarray,
     device: torch.device,
     batch_size: int,
+    weights: Path = ROOT / "checkpoints/inceptiontime_gaze_pretrained.pt",
 ) -> np.ndarray:
     model = InceptionTimeGazeEncoder().to(device)
-    state = torch.load(ROOT / "checkpoints/inceptiontime_gaze_pretrained.pt", map_location="cpu", weights_only=False)
+    state = torch.load(weights, map_location="cpu", weights_only=False)
     model.load_state_dict(state, strict=True)
     model.freeze()
     output = np.zeros((len(windows), 128), dtype=np.float32)
@@ -474,6 +476,14 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     device = _device(args.device, args.require_cuda)
     windows = pd.read_csv(args.windows).reset_index(drop=True)
     labels = pd.read_csv(args.labels)
+    if getattr(args, "raw_root", None):
+        from mac.data.index import discover_sources
+        if not args.force and (args.output.exists() or (args.output.parent / "window_embeddings").exists()):
+            raise ValueError("Use a new directory for local sources to avoid stale window caches")
+        args.output.parent.mkdir(exist_ok=True, parents=True)
+        args.source_manifest = args.output.parent / "local_sources.csv"
+        local = discover_sources(args.raw_root.resolve(), sorted(labels.participant_id.unique()))
+        pd.DataFrame(local).to_csv(args.source_manifest, index=False)
     sources = pd.read_csv(args.source_manifest, dtype=str).set_index("participant_id")
     if len(windows) != 946 or len(labels) != 135:
         raise ValueError("Formal Relax cache requires 946 windows and 135 labels")
@@ -492,13 +502,13 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     if "ecg" in requested:
         embeddings["ecg"], extraction["ecg"] = _load_or_extract(
             args.output, "ecg", masks["ecg"],
-            lambda: _extract_ecg(windows, sources, masks["ecg"], device, args.ecg_batch_size),
+            lambda: _extract_ecg(windows, sources, masks["ecg"], device, args.ecg_batch_size, args.ecg_weights),
             args.force,
         )
     if "eye" in requested:
         embeddings["eye"], extraction["eye"] = _load_or_extract(
             args.output, "eye", masks["eye"],
-            lambda: _extract_eye(windows, sources, masks["eye"], device, args.eye_batch_size),
+            lambda: _extract_eye(windows, sources, masks["eye"], device, args.eye_batch_size, args.eye_weights),
             args.force,
         )
     if "head" in requested:
@@ -540,6 +550,9 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         "embedding_dimensions": {modality: int(values.shape[1]) for modality, values in embeddings.items()},
         "extraction": extraction,
         "inputs": {
+            "project_a_window_features": {"sha256": _sha256(args.project_a_window_features)},
+            **{name: {"sha256": _sha256(getattr(args, name))}
+               for name in ("ecg_weights", "eye_weights") if name.split("_")[0] in requested},
             "labels": {"path": str(args.labels.resolve()), "sha256": _sha256(args.labels)},
             "windows": {"path": str(args.windows.resolve()), "sha256": _sha256(args.windows)},
             "mask_manifest": {"path": str(args.mask_manifest.resolve()), "sha256": _sha256(args.mask_manifest)},
@@ -568,7 +581,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--labels", type=Path, required=True)
     parser.add_argument("--windows", type=Path, required=True)
-    parser.add_argument("--source-manifest", type=Path, required=True)
+    sources = parser.add_mutually_exclusive_group(required=True)
+    sources.add_argument("--source-manifest", type=Path)
+    sources.add_argument("--raw-root", type=Path, help="Discover local recordings and write a fresh source manifest")
     parser.add_argument("--mask-manifest", type=Path, required=True)
     parser.add_argument("--project-a-window-features", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -579,6 +594,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ecg-batch-size", type=int, default=16)
     parser.add_argument("--eye-batch-size", type=int, default=32)
     parser.add_argument("--video-batch-size", type=int, default=2)
+    parser.add_argument("--ecg-weights", type=Path, default=ROOT / "weights/ecgfounder/1_lead_ECGFounder.pth")
+    parser.add_argument("--eye-weights", type=Path, default=ROOT / "checkpoints/inceptiontime_gaze_pretrained.pt")
     parser.add_argument("--force", action="store_true")
     return parser.parse_args()
 

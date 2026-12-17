@@ -35,7 +35,8 @@ git log --follow src/mac/fusion/healnet.py
 | VisPhy `tests/`（42）+ RTML `tests/`（23） | `tests/`（65） | 无 `test_*.py` 重名 |
 | VisPhy `configs/`（52）+ RTML `configs/`（14） | `configs/`（66） | 见下方「改名」 |
 | VisPhy `docs/` | `docs/` | 原样 |
-| VisPhy `weights/` `figures/` `reports/` | 同名 | 原样 |
+| VisPhy `weights/` | 同名 | 原样 |
+| VisPhy `figures/` `reports/` | `artifacts/legacy/` | 本地归档 |
 | RTML `data/` `integrations/` `artifacts/` | 同名 | 原样 |
 | VisPhy `Auxiliary/` + RTML `Auxiliary/` | `Auxiliary/` | 合并 |
 
@@ -75,7 +76,7 @@ from mac.models.dcnn import train_dcnn_state as b
 assert a is b          # 已验证通过
 ```
 
-注意：审计时以为兼容层是反序列化 `artifacts/models/realtime_multimodal_window_full.joblib`
+注意：审计时以为兼容层是反序列化 `artifacts/legacy/models/realtime_multimodal_window_full.joblib`
 （14.7MB）所必需——**实际不是**。那个 bundle 是纯 sklearn 对象的 dict，不含任何本项目的类路径，
 裸环境即可加载。兼容层的实际价值是让历史命令照抄能跑，以及出问题时逐模块对照新旧行为。
 计划在 v2 删除。
@@ -429,5 +430,5 @@ v2 可以考虑把 `pytest-xdist` 加进 `dev` extra 并在 `addopts` 里默认�
 - `scripts/` 80 个文件按研究线重排（需同步把 `parents[1]` 改成 `parents[2]`）
 - PaPaGei 权重（3 个共 63MB）迁 Git LFS 或移出版本控制
 - 删除 `src/real_time_ml/` 与 `src/src/` 兼容层，以及 `rtml` CLI 别名
-- `docs/`、`reports/`、`Auxiliary/` 中的历史文档仍写着旧路径（如 `configs/base.yaml`、
+- `docs/`、`artifacts/legacy/reports/`、`Auxiliary/` 中的历史文档仍写着旧路径（如 `configs/base.yaml`、
   `src/utils/config.py`）。这些是当时状态的记录，**刻意未改**；复用其中的命令时对照本文翻译。

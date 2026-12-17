@@ -6,6 +6,7 @@ from pathlib import Path
 
 import neurokit2 as nk
 import numpy as np
+from scipy.integrate import trapezoid
 import pyxdf
 from scipy import signal
 
@@ -93,7 +94,7 @@ def band_powers(filtered: np.ndarray, fs: float) -> dict[str, np.ndarray]:
     result = {}
     for band, (low, high) in SPEC["eeg"]["bands"].items():
         mask = (frequencies >= low) & (frequencies < high)
-        result[band] = np.trapezoid(psd[mask], frequencies[mask], axis=0)
+        result[band] = trapezoid(psd[mask], frequencies[mask], axis=0)
     return result
 
 

@@ -12,14 +12,14 @@ if str(PROJECT_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from mac.config import load_config  # noqa: E402
-from mac.windows_rq2_representations import run_windows_rq2  # noqa: E402
+from mac.windows_rq2_representations import prepare_contract, run_windows_rq2  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--shared-root",
-        default=r"C:\Users\linki\Wei\Models\rq2_shared",
+        default=PROJECT_ROOT / "artifacts/rq2_shared",
         help="Shared Windows/WSL hand-off root",
     )
     parser.add_argument(
@@ -32,9 +32,21 @@ def main() -> int:
         default="windows_rq2_fmq9_20260822",
         help="Stable Windows run identifier",
     )
+    parser.add_argument("--source-root", type=Path, help="Local alignment project with artifacts/")
+    parser.add_argument("--raw-root", type=Path)
+    parser.add_argument("--labels-root", type=Path)
+    parser.add_argument("--contract-only", action="store_true")
     arguments = parser.parse_args()
     config = load_config(arguments.config)
-    result = run_windows_rq2(config, arguments.shared_root, arguments.run_id)
+    for name in ("raw_root", "labels_root"):
+        value = getattr(arguments, name)
+        if value:
+            config.data["paths"][name] = str(value.resolve())
+    if arguments.contract_only:
+        bundle = prepare_contract(config, arguments.shared_root, source_root=arguments.source_root)
+        print(f"contract_hash: {bundle.contract_hash}")
+        return 0
+    result = run_windows_rq2(config, arguments.shared_root, arguments.run_id, source_root=arguments.source_root)
     print(f"WINDOWS_DONE: {result['bundle'].shared_root / 'windows_results' / 'WINDOWS_DONE.json'}")
     print(f"contract_hash: {result['bundle'].contract_hash}")
     print(f"representation_index_rows: {len(result['outputs']['index'])}")

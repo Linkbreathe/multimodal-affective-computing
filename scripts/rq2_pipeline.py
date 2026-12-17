@@ -416,7 +416,7 @@ def _materialize_pretrained(contract: ContractData, family: FamilyData, output_r
             feature_or_encoder_version=np.asarray([str(family.provenance["metadata"].get(f"{modality.lower()}_model", ""))]),
         )
         artifact_sha = file_sha256(artifact_path)
-        artifact_display = str(artifact_path.relative_to(PROJECT_ROOT)) if artifact_path.is_absolute() and PROJECT_ROOT in artifact_path.parents else str(artifact_path)
+        artifact_display = str(artifact_path.relative_to(output_root.parent)) if artifact_path.is_absolute() and output_root.parent in artifact_path.parents else str(artifact_path)
         available_positions = {
             key: output_index
             for output_index, key in enumerate(
@@ -1599,7 +1599,7 @@ def write_report(
             "",
             "## Thesis Discussion package",
             "",
-            "The controlled comparisons support only the scoped statements whose paired tests and uncertainty intervals are shown. The Video audit separates full-five from no-video under unchanged folds, anchors, seeds and fusion rules, while the VideoMAE V2 stimulus and residual probes distinguish stimulus decoding from individual-response prediction. Interpret non-significant and unsuccessful comparisons as retained evidence rather than as proof of equivalence.",
+            "The controlled comparisons support only the scoped statements whose paired tests and uncertainty intervals are shown. This legacy fixed-C video diagnostic is separate from the thesis RQ3 analysis in analysis/thesis. The Video audit separates full-five from no-video under unchanged folds, anchors, seeds and fusion rules, while the VideoMAE V2 stimulus and residual probes distinguish stimulus decoding from individual-response prediction. Interpret non-significant and unsuccessful comparisons as retained evidence rather than as proof of equivalence.",
             "",
             "## Thesis Conclusion package",
             "",
@@ -1699,7 +1699,7 @@ def write_cross_environment_alignment_report(
         "# Cross-environment RQ2 alignment report",
         "",
         f"- Composite contract hash: `{contract.contract_hash}`",
-        "- Contract source: Windows hand-off under `/mnt/c/Users/linki/Wei/Models/rq2_shared/contract/` (read-only).",
+        "- Contract source: the supplied Windows hand-off contract (read-only).",
         "- WSL source: saved condition-level cache under the WSL filesystem; no pretrained encoder was run.",
         "- Join rule: participant + condition + explicit condition window index mapped to Windows `window_id`; representation indexes are joined by participant + condition + modality.",
         "",
@@ -1996,7 +1996,7 @@ def run_pipeline(
             "simplex_code_hash": simplex_hash,
             "completed_run_ids": sorted(run_manifest[run_manifest["status"].eq("complete")]["run_id"].astype(str).unique()),
             "failed_runs": run_manifest[~run_manifest["status"].eq("complete")]["run_id"].astype(str).tolist(),
-            "output_files": [str(path.relative_to(PROJECT_ROOT)) for path in output_files] + ["wsl_results/WSL_DONE.json"],
+            "output_files": [str(path.relative_to(output_root.parent) if path.is_relative_to(output_root.parent) else path) for path in output_files] + ["wsl_results/WSL_DONE.json"],
             "acceptance_checks": acceptance,
             "representation_cache": provenance,
             "package_versions": _package_versions(),

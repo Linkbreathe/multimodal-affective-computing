@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from mac.evaluation.alignment import validate_alignment_contract
 from mac.training.condition_train import _variant_columns as classical_variant_columns
@@ -21,9 +23,10 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(EVALUATOR)
 
 
+@pytest.mark.external
 def test_nine_participant_contract_is_supported_by_shared_validator():
     contract_dir = (
-        ROOT
+        Path(os.getenv("MAC_ALIGNMENT_ROOT", ROOT))
         / "artifacts"
         / "cross_project_alignment_2026-07-16"
         / "eeg_eligible_ablation"
@@ -80,9 +83,10 @@ def test_dcnn_supports_all_four_single_modality_removals():
     assert dcnn_variant_columns(columns, "no_head") == columns[:3]
 
 
+@pytest.mark.external
 def test_independent_baselines_cover_all_81_contract_labels():
     contract_dir = (
-        ROOT
+        Path(os.getenv("MAC_ALIGNMENT_ROOT", ROOT))
         / "artifacts"
         / "cross_project_alignment_2026-07-16"
         / "eeg_eligible_ablation"

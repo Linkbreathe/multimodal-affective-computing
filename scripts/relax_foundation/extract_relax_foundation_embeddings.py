@@ -633,7 +633,7 @@ class RelaxWindowEmbeddingExtractor:
         batch_size: int,
         reve_model: str,
         reve_positions: str,
-        relax_model_src: str | Path,
+        relax_model_src: str | Path | None,
         ecg_weights: str,
         eye_weights: str,
         attention_config: AttentionVideoConfig | None = None,
@@ -649,9 +649,6 @@ class RelaxWindowEmbeddingExtractor:
         self.batch_size = int(batch_size)
         self.reve_model_name = reve_model
         self.reve_positions_name = reve_positions
-        self.relax_model_src = Path(relax_model_src)
-        if str(self.relax_model_src) not in sys.path:
-            sys.path.insert(0, str(self.relax_model_src))
         self.ecg_weights = ecg_weights
         self.eye_weights = eye_weights
         self.attention_video = RelaxAttentionVideoExtractor(attention_config or AttentionVideoConfig())
@@ -1113,7 +1110,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default=None)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--participants", nargs="*", default=None)
-    parser.add_argument("--relax-model-src", default="/home/link/Wei/Models/core/Relax-Model/src")
+    parser.add_argument("--relax-model-src", default=None, help="Deprecated, uses the installed mac package")
     parser.add_argument("--ecg-weights", default="weights/ecgfounder/1_lead_ECGFounder.pth")
     parser.add_argument("--eye-weights", default="checkpoints/inceptiontime_gaze_pretrained.pt")
     parser.add_argument("--attention-hfov-deg", type=float, default=90.0)

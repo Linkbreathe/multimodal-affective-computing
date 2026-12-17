@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,9 +16,10 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
 
 
+@pytest.mark.external
 def test_frozen_eeg_eligible_contract_is_9_fold_7_1_1_with_common_masks():
     contract_dir = (
-        ROOT
+        Path(os.getenv("MAC_ALIGNMENT_ROOT", ROOT))
         / "artifacts"
         / "cross_project_alignment_2026-07-16"
         / "eeg_eligible_ablation"

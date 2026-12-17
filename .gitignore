@@ -41,22 +41,26 @@ checkpoints/
 /*.zip
 /xaa
 
-# Generated experiment outputs. The few artifacts that are deliberately
-# versioned are re-included below.
-artifacts/*
+# Keep current runs and archived results local. Only archive documentation
+# and the original migration manifest belong in Git.
 **/artifacts/
-!artifacts/.gitkeep
-!artifacts/legacy/
-!artifacts/legacy/README.md
-!artifacts/legacy/manifest.json
-!artifacts/models/
-!artifacts/reports/
-
-# Generated reports, except the curated ones carried over from the merge.
+!/artifacts/
+/artifacts/*
+!/artifacts/.gitkeep
+!/artifacts/legacy/
+/artifacts/legacy/*
+!/artifacts/legacy/README.md
+!/artifacts/legacy/manifest.json
+!/artifacts/legacy/docs/
+/artifacts/legacy/docs/*
+!/artifacts/legacy/docs/consolidation-validation.md
+!/artifacts/legacy/docs/deep-dive-2026-03-26.md
+!/artifacts/legacy/docs/codex_code_review/
+/artifacts/legacy/docs/codex_code_review/*
+!/artifacts/legacy/docs/codex_code_review/2026-03-25-ege-baselines-review.md
 reports/
-!reports/final_comprehensive_report.md
-!reports/final_comprehensive_report_zh.md
-!reports/pipeline_report.md
+/figures/
+/docs/supplementary/
 
 # Downloaded pretrained weights stay local, except the PaPaGei checkpoints
 # that were already versioned before the merge.
@@ -81,3 +85,23 @@ Thumbs.db
 # Claude Code local state, except the checked-in commands carried over.
 .claude/
 !.claude/commands/
+
+# Local participant recordings, questionnaires and reproduction outputs.
+/data/*
+!/data/contracts/
+!/data/README.md
+/derived/
+/windows_results/
+/rq2_shared/
+*.xdf
+*.xlsx
+*.joblib
+*.npz
+*.pt
+/configs/*.local.yaml
+/configs/adaptive-control-v1.json
+/artifacts/thesis/
+/data/contracts/*
+!/data/contracts/*.md
+*.pth
+*.safetensors

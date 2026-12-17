@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from scipy.integrate import trapezoid
 from scipy import signal
 
 from mac.features.common import hjorth, safe_divide, spectral_entropy
@@ -123,10 +124,10 @@ def eeg_features(eeg_uV: np.ndarray, sample_rate: float, bands: dict[str, list[f
     for channel_index, channel_name in enumerate(names):
         frequencies, psd = signal.welch(filtered[:, channel_index], fs=sample_rate, nperseg=min(len(filtered), int(sample_rate * 2)))
         total_mask = (frequencies >= 1.0) & (frequencies <= 45.0)
-        total = float(np.trapezoid(psd[total_mask], frequencies[total_mask]))
+        total = float(trapezoid(psd[total_mask], frequencies[total_mask]))
         for band_name, limits in bands.items():
             mask = (frequencies >= limits[0]) & (frequencies < limits[1])
-            absolute = float(np.trapezoid(psd[mask], frequencies[mask])) if np.any(mask) else float("nan")
+            absolute = float(trapezoid(psd[mask], frequencies[mask])) if np.any(mask) else float("nan")
             output[f"eeg_{channel_name}_{band_name}_power"] = absolute
             output[f"eeg_{channel_name}_{band_name}_relative"] = safe_divide(absolute, total)
             band_values[band_name].append(absolute)

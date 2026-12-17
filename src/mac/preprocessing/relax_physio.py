@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import Iterable
 
 import numpy as np
+from scipy.integrate import trapezoid
 from scipy import signal
 
 
@@ -237,7 +238,7 @@ def basic_signal_qc(values: np.ndarray, sampling_rate: float) -> dict[str, float
         selected = (frequencies >= low) & (frequencies < high)
         if int(selected.sum()) < 2:
             return 0.0
-        return float(np.mean(np.trapz(psd[:, selected], frequencies[selected], axis=-1)))
+        return float(np.mean(trapezoid(psd[:, selected], frequencies[selected], axis=-1)))
 
     return {
         "mean": float(array.mean()),

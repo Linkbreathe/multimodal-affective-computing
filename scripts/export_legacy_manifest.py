@@ -1,4 +1,4 @@
-"""Create a read-only inventory of the pre-migration artifact layout."""
+"""Hash local archived results without changing the historical migration manifest."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ARTIFACTS = ROOT / "artifacts"
-OUTPUT = ARTIFACTS / "legacy" / "manifest.json"
+ARCHIVE = ROOT / "artifacts" / "legacy"
+OUTPUT = ARCHIVE / "inventory.local.json"
 
 
 def sha256(path: Path) -> str:
@@ -22,9 +22,11 @@ def sha256(path: Path) -> str:
 
 def main() -> int:
     records = []
-    for path in sorted(ARTIFACTS.rglob("*")):
-        relative = path.relative_to(ARTIFACTS)
-        if not path.is_file() or relative.parts[0] in {"runs", "legacy"}:
+    for path in sorted(ARCHIVE.rglob("*")):
+        relative = path.relative_to(ARCHIVE)
+        if relative.as_posix() in {"README.md", "manifest.json", OUTPUT.name}:
+            continue
+        if path.is_symlink() or not path.is_file():
             continue
         records.append(
             {
@@ -35,7 +37,7 @@ def main() -> int:
         )
     payload = {
         "schema_version": "1.0.0",
-        "scope": "legacy artifacts only; artifacts/runs is excluded",
+        "scope": "Paths relative to artifacts/legacy",
         "files": records,
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

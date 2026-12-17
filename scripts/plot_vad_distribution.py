@@ -19,7 +19,7 @@ import pandas as pd
 import seaborn as sns
 
 ROOT = "data/datasets/egoemotion_raw"
-OUT = "figures/vad_analysis/vad_distribution.png"
+OUT = "artifacts/runs/vad_analysis/vad_distribution.png"
 
 
 def load() -> pd.DataFrame:

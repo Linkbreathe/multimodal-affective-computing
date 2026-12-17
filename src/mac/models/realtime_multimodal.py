@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from mac.config import ProjectConfig
+from mac.config import ProjectConfig, load_config
 from mac.models.groups import TARGETS
 from mac.utils import write_json
 
@@ -53,7 +53,35 @@ def realtime_multimodal_feature_columns(columns: list[str]) -> list[str]:
     return sorted(set(selected))
 
 
+def eeg_schema(config: ProjectConfig) -> dict:
+    from mac.features.physio import EEGMontage
+
+    montage = EEGMontage.from_config(config)
+    return {
+        "columns": list(config.get("streams.eeg_columns")), "names": list(montage.names),
+        "roles": list(montage.roles), "hemispheres": list(montage.hemispheres),
+        "reference": montage.reference_scheme, "bands": dict(config.get("features.eeg.bands")),
+        "sample_rate": float(config.get("streams.sample_rate_hz")),
+    }
+
+
+def check_eeg_schema(columns: list[str], config: ProjectConfig) -> dict:
+    from mac.features.physio import EEGMontage, eeg_features
+
+    schema = eeg_schema(config)
+    # Derive the supported names from the live extractor, including reference roles.
+    rate = schema["sample_rate"]
+    samples = np.random.default_rng(0).normal(size=(int(rate * 10), len(schema["columns"])))
+    available = eeg_features(samples, rate, schema["bands"], EEGMontage.from_config(config))
+    missing = sorted(name for name in columns if name.startswith("eeg_") and name not in available)
+    if missing:
+        raise ValueError(f"Incompatible EEG montage: {len(missing)} unsupported features: {missing[:3]}")
+    return schema
+
+
 def validate_realtime_feature_columns(columns: list[str]) -> None:
+    if not columns or len(set(columns)) != len(columns):
+        raise ValueError("Empty or duplicate realtime feature columns")
     blocked = sorted(set(columns) & BLOCKED_CONTEXT_COLUMNS)
     if blocked:
         raise ValueError("Realtime multimodal model cannot use context columns: " + ",".join(blocked))
@@ -75,6 +103,7 @@ def fit_realtime_multimodal_window_model(
     target_names: list[str],
     *,
     seed: int,
+    config: ProjectConfig | None = None,
     n_estimators: int = 500,
     min_samples_leaf: int = 4,
     max_features: float = 0.7,
@@ -88,8 +117,7 @@ def fit_realtime_multimodal_window_model(
 
     feature_columns = realtime_multimodal_feature_columns(list(frame.columns))
     validate_realtime_feature_columns(feature_columns)
-    if not feature_columns:
-        raise RuntimeError("No realtime multimodal features found; expected eeg_/ecg_/eye_/head_/imu_ columns")
+    schema = check_eeg_schema(feature_columns, config or load_config())
 
     required = list(target_names)
     training = frame.dropna(subset=required).copy()
@@ -130,6 +158,7 @@ def fit_realtime_multimodal_window_model(
         "supervision": SUPERVISION,
         "estimator": estimator,
         "feature_columns": feature_columns,
+        "eeg_schema": schema,
         "targets": target_names,
         "allowed_feature_prefixes": list(ALLOWED_FEATURE_PREFIXES),
         "blocked_context_columns": sorted(BLOCKED_CONTEXT_COLUMNS),
@@ -162,12 +191,13 @@ def train_realtime_multimodal_window_model(config: ProjectConfig) -> dict[str, A
         frame,
         target_names,
         seed=int(config.get("modeling.random_seed")),
+        config=config,
     )
-    model_path = config.path("models") / "realtime_multimodal_window_full.joblib"
+    model_path = config.path("models") / "realtime_multimodal_window_local.joblib"
     model_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, model_path)
     card = {key: value for key, value in bundle.items() if key != "estimator"}
-    report_path = config.path("reports") / "realtime_multimodal_window_model_card.json"
+    report_path = config.path("reports") / "realtime_multimodal_window_local_card.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     write_json(report_path, card)
     return {
