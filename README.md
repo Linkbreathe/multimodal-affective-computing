@@ -2,7 +2,7 @@
 
 Research code for the master’s thesis *Toward Adaptive VR for Relaxation: Exploring Multimodal Sensing and Response Estimation*.
 
-[Thesis experiments](#thesis-experiments) · [Repository layout](#repository-layout) · [Setup](#setup) · [Run the experiments](#run-the-experiments) · [Read the outputs](#read-the-outputs) · [中文说明](README_zh.md)
+[Thesis experiments](#thesis-experiments) · [Unity scene and experiment settings](docs/UNITY-EXPERIMENT.md) · [Repository layout](#repository-layout) · [Setup](#setup) · [Run the experiments](#run-the-experiments) · [Read the outputs](#read-the-outputs) · [中文说明](README_zh.md)
 
 ## What this project does
 
